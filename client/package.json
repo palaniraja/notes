@@ -1,0 +1,25 @@
+{
+  "name": "sticky-notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node --test test/*.test.js",
+    "test:browser": "PLAYWRIGHT_BROWSERS_PATH=.browsers playwright test",
+    "format": "prettier --write src test browser public/index.html public/style.css public/manifest.webmanifest *.mjs *.js package.json && prettier --write public/icon.svg --parser html",
+    "format:check": "prettier --check src test browser public/index.html public/style.css public/manifest.webmanifest *.mjs *.js package.json && prettier --check public/icon.svg --parser html",
+    "check": "npm run format:check && npm test && npm run build"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "fflate": "0.8.4",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.2"
+  }
+}

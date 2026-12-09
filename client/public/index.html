@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f6f3ea" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <title>Sticky</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>Notes</strong
+      ><button id="sync" title="Open sync settings">Sync</button
+      ><button id="settings">Settings</button
+      ><button id="update" hidden>Update ready</button>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <main>
+      <section id="sidebar" aria-label="Notes">
+        <div class="search">
+          <label class="sr" for="search">Search notes or type a new title</label
+          ><input
+            id="search"
+            type="search"
+            placeholder="Search or create…"
+            autocomplete="off"
+            aria-keyshortcuts="Meta+K Control+K"
+            title="Search notes (⌘/Ctrl K). Down arrow focuses results."
+          /><button id="create" aria-label="Create note">+</button>
+        </div>
+        <div class="list-tools">
+          <div class="list-filters">
+            <button id="toggle-trash" aria-pressed="false">Trash (0)</button>
+            <button id="toggle-pins" aria-pressed="false">Pins (0)</button>
+          </div>
+          <span id="count"></span>
+        </div>
+        <div id="notes" role="list"></div>
+      </section>
+      <div
+        id="resize-sidebar"
+        role="separator"
+        tabindex="0"
+        aria-label="Resize note list"
+        aria-orientation="vertical"
+        aria-valuemin="230"
+        aria-valuemax="600"
+        aria-valuenow="320"
+      ></div>
+      <section id="detail" aria-label="Selected note">
+        <div class="editor-tools">
+          <button id="back" aria-label="Back to notes" title="Back to notes">
+            ←</button
+          ><span class="note-status"
+            ><span id="save-status" role="status">No note</span
+            ><time id="note-updated"></time></span
+          ><button id="undo" disabled>Undo</button
+          ><button id="redo" disabled>Redo</button
+          ><button id="history" disabled>History</button
+          ><button
+            id="pin-note"
+            aria-pressed="false"
+            aria-keyshortcuts="Meta+Shift+P Control+Shift+P"
+            title="Pin or unpin note (⌘/Ctrl Shift P)"
+            disabled
+          >
+            Pin</button
+          ><button id="trash-note" disabled>Trash</button
+          ><button
+            id="delete-forever"
+            title="Permanently delete this note"
+            hidden
+          >
+            Delete</button
+          ><button
+            id="zen"
+            aria-pressed="false"
+            aria-keyshortcuts="Meta+Shift+Enter Control+Shift+Enter"
+            title="Hide or show note list (⌘/Ctrl Shift Enter)"
+          >
+            Zen
+          </button>
+        </div>
+        <label class="sr" for="editor"
+          >Note text; the first line is its title</label
+        ><textarea
+          id="editor"
+          placeholder="Select a note or create one."
+          disabled
+          spellcheck="true"
+        ></textarea>
+      </section>
+    </main>
+    <dialog id="settings-dialog">
+      <form method="dialog">
+        <div class="settings-top"><button>Close</button></div>
+        <h2>Settings</h2>
+        <p id="build-version" aria-label="Build version">__BUILD_VERSION__</p>
+        <button id="show-shortcuts" type="button">Keyboard shortcuts</button>
+        <h3>Sync</h3>
+        <p>
+          Notes and search data are stored unencrypted on this device. Sync is
+          end-to-end encrypted. Keep your passphrase safe: there is no reset.
+        </p>
+        <section class="sync-status" aria-label="Sync status">
+          <strong>Sync status</strong>
+          <p id="status" role="status">Opening local database…</p>
+        </section>
+        <label
+          >Sync server URL<input
+            id="server-url"
+            type="url"
+            placeholder="https://your-server.example" /></label
+        ><label
+          >Server access token<input
+            id="server-token"
+            type="password"
+            autocomplete="off" /></label
+        ><label
+          >Vault passphrase (16+ characters)<input
+            id="passphrase"
+            type="password"
+            autocomplete="off"
+        /></label>
+        <div class="actions">
+          <button id="connect" type="button">Save & unlock sync</button
+          ><button id="sync-now" type="button">Sync now</button>
+          <button id="lock" type="button">Lock sync</button>
+        </div>
+        <button id="republish" type="button">
+          Recover sync after server restore
+        </button>
+        <p id="storage"></p>
+        <button id="persist" type="button">Request persistent storage</button>
+        <hr />
+        <h3>Archives</h3>
+        <p>Last backup: <time id="last-backup">Never</time> (this device).</p>
+        <p>Records an archive download or share, not a verified file save.</p>
+        <p>
+          Exports contain plaintext, including trash and retained merge
+          versions. An offline export cannot include changes this device has not
+          received.
+        </p>
+        <button id="export" type="button">Export archival ZIP</button
+        ><label
+          >Import ZIP or text files<input
+            id="import"
+            type="file"
+            accept=".zip,.txt,.md,text/plain,application/zip"
+            multiple
+        /></label>
+        <p id="archive-status" role="status"></p>
+      </form>
+    </dialog>
+    <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Shortcut</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>⌘/Ctrl K</td>
+            <td>Focus search and select its text</td>
+          </tr>
+          <tr>
+            <td>↓ in search</td>
+            <td>Focus the first result</td>
+          </tr>
+          <tr>
+            <td>↑/↓ in the list</td>
+            <td>Focus the previous or next result</td>
+          </tr>
+          <tr>
+            <td>Enter in the list</td>
+            <td>Open the focused note and focus the editor</td>
+          </tr>
+          <tr>
+            <td>Enter in search</td>
+            <td>Create a note</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl Enter</td>
+            <td>Focus the current note's editor</td>
+          </tr>
+          <tr>
+            <td>Esc in the editor</td>
+            <td>Return to search</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl Z</td>
+            <td>Undo text edits</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl Shift Z</td>
+            <td>Redo text edits</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl Shift Enter</td>
+            <td>Toggle Zen mode on desktop</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl Shift P</td>
+            <td>Toggle the selected note's pin</td>
+          </tr>
+          <tr>
+            <td>⌘/Ctrl /</td>
+            <td>Open keyboard shortcuts</td>
+          </tr>
+          <tr>
+            <td>Esc in a dialog</td>
+            <td>Close the dialog</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        App navigation and pin shortcuts do not run during text composition or
+        inside dialogs.
+      </p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="history-dialog">
+      <h2>Merge history</h2>
+      <p>
+        Only versions around concurrent merges are kept. Restore creates a new
+        edit; concurrent edits can merge into it. Recover creates an independent
+        note.
+      </p>
+      <div id="versions"></div>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+  </body>
+</html>

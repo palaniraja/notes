@@ -1,0 +1,11 @@
+client/node_modules/
+client/dist/
+client/.browsers/
+client/test-results/
+client/playwright-report/
+server/data/
+build/
+certs/
+*-key.pem
+.env
+.DS_Store

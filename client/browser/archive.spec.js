@@ -70,10 +70,12 @@ test("small viewport uses list then detail navigation", async ({ page }) => {
   await expect(page.locator("#status")).toContainText("Not configured");
   await expect(page.locator("#sidebar")).toBeVisible();
   await expect(page.locator("#detail")).toBeHidden();
+  await expect(page.locator("header")).toBeVisible();
   await page.locator("#search").fill("Phone note");
   await page.locator("#create").click();
   await expect(page.locator("#detail")).toBeVisible();
   await expect(page.locator("#sidebar")).toBeHidden();
+  await expect(page.locator("header")).toBeHidden();
   await expect(page.locator("#back")).toHaveText("←");
   await expect(page.locator("#back")).toHaveAccessibleName("Back to notes");
   const toolbar = await page.evaluate(() => {
@@ -97,6 +99,9 @@ test("small viewport uses list then detail navigation", async ({ page }) => {
   expect(button.y).toBe(toolbar.y);
   await page.locator("#back").click();
   await expect(page.locator("#sidebar")).toBeVisible();
+  await expect(page.locator("header")).toBeVisible();
+  await expect(page.locator("#sync")).toBeVisible();
+  await expect(page.locator("#settings")).toBeVisible();
 
   await page.reload();
   await expect(page.locator("#status")).toContainText("Not configured");

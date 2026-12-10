@@ -235,10 +235,14 @@ body.resizing {
   margin-top: 0;
   font-style: italic;
   white-space: nowrap;
+  opacity: 0.6;
+}
+.note time,
+.note.trashed time {
+  color: #999d94;
 }
 .note.trashed strong,
-.note.trashed small,
-.note.trashed time {
+.note.trashed small {
   color: #70736c;
   font-style: italic;
 }
@@ -396,6 +400,9 @@ dialog p {
   #zen {
     display: none;
   }
+  body.editing header {
+    display: none;
+  }
   header {
     padding: 0.5rem;
     gap: 0.35rem;
@@ -462,6 +469,10 @@ dialog p {
   .note.trashed small,
   .note.trashed time {
     color: #a5aa9f;
+  }
+  .note time,
+  .note.trashed time {
+    color: #82877c;
   }
   header,
   #sidebar,

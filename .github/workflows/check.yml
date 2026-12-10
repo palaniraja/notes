@@ -18,6 +18,6 @@ jobs:
       #   with:
       #     go-version-file: server/go.mod
       #     cache-dependency-path: server/go.sum
-      - run: make install check
+      - run: npm --prefix client ci
       - run: cd client && PLAYWRIGHT_BROWSERS_PATH=.browsers npx playwright install --with-deps chromium
       - run: npm --prefix client run 

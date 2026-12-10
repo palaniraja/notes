@@ -47,15 +47,15 @@ test("sync polls remote changes with bounded idle delay and capped failure backo
     assert.fail("Empty sync must not refresh the editor");
   await sync.run(receive, receive, { remote: false });
   assert.equal(requests, 2);
-  assert.equal(sync.idleDelay, 30000);
+  assert.equal(sync.idleDelay, 60000);
   sync.nextAttempt = 0;
   await sync.run(receive, receive, { remote: false });
   assert.equal(requests, 2);
-  for (let i = 0; i < 3; i++) {
+  for (const delay of [120000, 300000, 300000]) {
     sync.nextAttempt = 0;
     sync.nextRemote = 0;
     await sync.run(receive, receive, { remote: false });
-    assert.equal(sync.idleDelay, 60000);
+    assert.equal(sync.idleDelay, delay);
   }
   const idleRequests = requests;
   sync.nextAttempt = 0;
@@ -66,7 +66,9 @@ test("sync polls remote changes with bounded idle delay and capped failure backo
   await sync.run(receive, receive);
   assert.equal(requests, idleRequests + 2);
   unavailable = true;
-  for (const delay of [30000, 60000, 120000, 240000, 300000, 300000]) {
+  for (const delay of [
+    30000, 60000, 120000, 240000, 480000, 960000, 1920000, 3600000, 3600000,
+  ]) {
     sync.nextAttempt = 0;
     await assert.rejects(sync.run(receive, receive), /Unavailable/);
     assert.equal(sync.delay, delay);
@@ -81,8 +83,8 @@ test("sync polls remote changes with bounded idle delay and capped failure backo
   );
   assert.equal(requests, before + 1);
   unavailable = false;
-  sync.nextAttempt = 0;
-  await sync.run(receive, receive, { remote: false });
+  await sync.run(receive, receive, { force: true });
+  assert.equal(sync.idleDelay, 15000);
   assert.equal(sync.retryPending, false);
   assert.equal(sync.delay, 15000);
 });

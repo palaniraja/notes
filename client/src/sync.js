@@ -172,14 +172,21 @@ export class Sync {
       const time = new Date().toISOString();
       await this.db("setting", { key: "lastSync", value: time });
       this.delay = 15000;
-      this.idleDelay = changed ? 15000 : Math.min(this.idleDelay * 2, 60000);
+      this.idleDelay =
+        changed || force
+          ? 15000
+          : this.idleDelay < 60000
+            ? 60000
+            : this.idleDelay < 120000
+              ? 120000
+              : 300000;
       this.nextRemote = Date.now() + this.idleDelay;
       this.nextAttempt = Date.now() + this.delay;
       this.retryPending = false;
       this.status(`Synced ${new Date(time).toLocaleTimeString()}`);
     } catch (error) {
       this.retryPending = true;
-      this.delay = Math.min(this.delay * 2, 300000);
+      this.delay = Math.min(this.delay * 2, 3600000);
       this.nextAttempt = Date.now() + this.delay;
       this.status(`Sync stopped: ${error.message}`);
       throw error;

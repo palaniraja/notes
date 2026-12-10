@@ -22,7 +22,9 @@ export function updateNoteTimes() {
     const value = Math.trunc(seconds / size);
 
     time.textContent =
-      seconds > 0 ? `in ${value}${suffix}` : `${Math.abs(value)}${suffix} ago`;
+      seconds > 0
+        ? `in ${value}${suffix}`
+        : `${Math.abs(value)}${suffix}${time.closest("#notes") ? "" : " ago"}`;
     time.setAttribute("aria-label", relativeTime.format(value, unit));
   }
 }

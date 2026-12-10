@@ -43,4 +43,7 @@ export function status(value) {
 
   indicate("status", explanation, state);
   $("status").title = explanation;
+  $("sync").dataset.state = state;
+  $("sync").title = explanation;
+  $("sync").setAttribute("aria-label", `Sync: ${explanation}`);
 }

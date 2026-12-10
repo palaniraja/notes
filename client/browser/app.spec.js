@@ -135,7 +135,18 @@ test("SQLite survives reload, search works, second tab is excluded, app opens of
     "title",
     /Saved on this device/,
   );
-  await expect(page.locator(".note small")).toHaveText("searchable body");
+  const preview = page.locator(".note small");
+  await expect(preview).toHaveText("searchable body");
+  await expect(preview).toBeVisible();
+
+  const titleBox = await page.locator(".note strong").boundingBox();
+  const previewBox = await preview.boundingBox();
+  const rowBox = await page.locator(".note").boundingBox();
+  expect(previewBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+  expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(
+    rowBox.y + rowBox.height,
+  );
+
   const separator = page.getByRole("separator", { name: "Resize note list" });
   await separator.focus();
   await separator.press("ArrowRight");
@@ -223,9 +234,16 @@ test("note list shows relative update time with an exact timestamp", async ({
   await page.locator("#search").fill("Timestamp note");
   await page.locator("#create").click();
   const time = page.locator(".note time");
-  await expect(time).toHaveText(/\d+s ago/);
+  await expect(time).toHaveText(/^\d+s$/);
   await expect(time).toHaveAttribute("datetime", /T/);
   await expect(time).toHaveAttribute("title", /^Last updated: .+/);
+  await expect(time).toHaveCSS("font-style", "italic");
+  const titleBox = await page.locator(".note strong").boundingBox();
+  const timeBox = await time.boundingBox();
+  const rowBox = await page.locator(".note").boundingBox();
+  expect(timeBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(Math.abs(timeBox.y - titleBox.y)).toBeLessThan(8);
+  expect(rowBox.height).toBeLessThan(45);
   const detailTime = page.locator("#note-updated");
   await expect(detailTime).toHaveText(
     /[A-Za-z]{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/,
@@ -243,13 +261,13 @@ test("note list shows relative update time with an exact timestamp", async ({
     "datetime",
     await time.getAttribute("datetime"),
   );
-  await expect(time).toHaveText(/\d+s ago/);
+  await expect(time).toHaveText(/^\d+s$/);
   await page.clock.fastForward(5 * 60000);
-  await expect(time).toHaveText("5m ago");
+  await expect(time).toHaveText("5m");
   await expect(time).toHaveAttribute("aria-label", "5 minutes ago");
   for (const [days, label] of [
-    [31, "1M ago"],
-    [366, "1y ago"],
+    [31, "1M"],
+    [366, "1y"],
   ]) {
     const updated = await time.getAttribute("datetime");
     await page.clock.setSystemTime(

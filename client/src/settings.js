@@ -83,7 +83,14 @@ export function installSettings({
     }
   };
 
-  $("sync").onclick = () => $("settings").click();
+  $("sync").onclick = () => {
+    if (!sync.key) {
+      $("settings").click();
+      return;
+    }
+
+    runSync().catch(error);
+  };
 
   $("sync-now").onclick = () => {
     if (!sync.key) {

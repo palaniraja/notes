@@ -265,7 +265,13 @@ async function afterReceive() {
 
 async function runSync(options = { force: true }) {
   await flushSaves();
-  if (sync?.key) await sync.run(receiveGate, afterReceive, options);
+  if (!sync?.key) return;
+  if (!navigator.onLine) {
+    status("Sync ready offline");
+    return;
+  }
+
+  await sync.run(receiveGate, afterReceive, options);
 }
 
 function installHandlers() {
@@ -435,7 +441,7 @@ function installHandlers() {
   });
 
   document.addEventListener("visibilitychange", () => {
-    runSync({ remote: true }).catch(error);
+    runSync({ remote: true, force: !document.hidden }).catch(error);
   });
 
   window.addEventListener("pagehide", () => flushSaves().catch(error));
@@ -545,7 +551,7 @@ async function start() {
             if (!document.hidden) await runSync({ remote: false });
           } catch {}
           schedule();
-        }, sync.delay);
+        }, 15000);
 
       schedule();
 

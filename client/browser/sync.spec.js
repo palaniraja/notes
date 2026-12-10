@@ -13,14 +13,51 @@ async function connect(page) {
     .click();
 }
 async function sync(page) {
+  const response = page.waitForResponse((response) =>
+    response.url().includes("/v1/records?after="),
+  );
   await page.locator("#sync").click();
-  await page.locator("#sync-now").click();
-  await expect(page.locator("#status")).toContainText("Synced");
+  await response;
+  await expect(page.locator("#sync")).toHaveAttribute("data-state", "ready");
+  await expect(page.locator("#settings-dialog")).toBeHidden();
+}
+test("toolbar Sync runs directly and shows failure, recovery and offline states", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#sync")).toHaveAttribute("data-state", "busy");
+  await page.locator("#sync").click();
+  await expect(page.locator("#settings-dialog")).toBeVisible();
   await page
     .locator("#settings-dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
-}
+  await connect(page);
+  await sync(page);
+
+  await page.route("**/v1/routes", (route) =>
+    route.fulfill({ status: 503, body: "Unavailable" }),
+  );
+  await page.locator("#sync").click();
+  await expect(page.locator("#sync")).toHaveAttribute("data-state", "error");
+  await expect(page.locator("#sync")).toHaveAttribute("title", /503/);
+  await expect(page.locator("#settings-dialog")).toBeHidden();
+  await page.unroute("**/v1/routes");
+  const foregroundResponse = page.waitForResponse((response) =>
+    response.url().includes("/v1/records?after="),
+  );
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await foregroundResponse;
+  await expect(page.locator("#sync")).toHaveAttribute("data-state", "ready");
+  await context.setOffline(true);
+  await page.locator("#sync").click();
+  await expect(page.locator("#sync")).toHaveAttribute("data-state", "busy");
+  await expect(page.locator("#sync")).toHaveAttribute("title", /offline/);
+});
+
 test("sync unlock survives reload and offline reload until Lock clears it", async ({
   page,
   context,
@@ -79,7 +116,7 @@ test("two visible devices sync automatically after the receiver becomes idle", a
       "data-state",
       "ready",
     );
-    await b.clock.runFor(65000);
+    await b.clock.runFor(305000);
     await expect(b.locator("#editor")).toHaveValue(
       "Automatic sync note\nChanged without manual sync",
     );

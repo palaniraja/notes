@@ -19,6 +19,29 @@ test("typing saves once after idle without changing status text", async ({
     "data-state",
     "ready",
   );
+  const saveSymbol = () =>
+    page
+      .locator("#save-status")
+      .evaluate((element) => getComputedStyle(element, "::before").content);
+  expect(await saveSymbol()).toBe('"✓"');
+  const symbolBoxes = await page.locator("#save-status").evaluate((element) => {
+    const original = element.dataset.state;
+    const boxes = ["ready", "busy", "error"].map((state) => {
+      element.dataset.state = state;
+      const style = getComputedStyle(element, "::before");
+      const box = element.getBoundingClientRect();
+      return [style.width, style.height, box.width, box.height];
+    });
+    element.dataset.state = original;
+    return boxes;
+  });
+  expect(symbolBoxes[1]).toEqual(symbolBoxes[0]);
+  expect(symbolBoxes[2]).toEqual(symbolBoxes[0]);
+  expect(
+    await page
+      .locator("#sync")
+      .evaluate((element) => getComputedStyle(element, "::before").content),
+  ).toBe('"●"');
   await page.evaluate(() => {
     window.saveWrites = 0;
   });

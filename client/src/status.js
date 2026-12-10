@@ -28,15 +28,18 @@ export function status(value) {
       ? "ready"
       : "busy";
 
-  const explanation = value.includes("locked")
-    ? "Sync locked. Enter your vault passphrase below to unlock encrypted sync for this session. Reloading clears the encryption key from memory. Local notes remain readable and editable."
-    : value === "Not configured"
-      ? "Not configured. Enter a server URL, access token and strong vault passphrase below to set up encrypted sync. Notes work locally without sync."
-      : state === "ready"
-        ? `${value}. All changes included in the last sync were exchanged with the server. Automatic sync runs while the app is open.`
-        : state === "error"
-          ? `${value} Local notes remain available. Check your connection and server settings, then retry.`
-          : "Syncing. Exchanging encrypted note changes with the server; keep the app open until this finishes.";
+  const explanation =
+    value === "Sync ready offline"
+      ? "Sync unlocked offline. Local notes remain available. Sync resumes when the connection returns."
+      : value.includes("locked")
+        ? "Sync locked. Enter your vault passphrase below to resume sync. Successful unlock saves the passphrase on this device until you select Lock sync. Local notes remain readable and editable."
+        : value === "Not configured"
+          ? "Not configured. Enter a server URL, access token and strong vault passphrase below to set up encrypted sync. Notes work locally without sync."
+          : state === "ready"
+            ? `${value}. All changes included in the last sync were exchanged with the server. Automatic sync runs while the app is open.`
+            : state === "error"
+              ? `${value} Local notes remain available. Check your connection and server settings, then retry.`
+              : "Syncing. Exchanging encrypted note changes with the server; keep the app open until this finishes.";
 
   indicate("status", explanation, state);
   $("status").title = explanation;

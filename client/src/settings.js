@@ -42,6 +42,7 @@ export function installSettings({
           $("passphrase").value,
         );
 
+      await db("setting", { key: "passphrase", value: $("passphrase").value });
       $("passphrase").value = "";
       $("error").hidden = true;
       await runSync();
@@ -51,9 +52,13 @@ export function installSettings({
     }
   };
 
-  $("lock").onclick = () => {
-    sync.lock();
-    $("passphrase").value = "";
+  $("lock").onclick = async () => {
+    try {
+      await sync.lock();
+      $("passphrase").value = "";
+    } catch (failure) {
+      error(failure);
+    }
   };
 
   $("republish").onclick = async () => {

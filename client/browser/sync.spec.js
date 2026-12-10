@@ -21,6 +21,74 @@ async function sync(page) {
     .getByRole("button", { name: "Close", exact: true })
     .click();
 }
+test("sync unlock survives reload and offline reload until Lock clears it", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await connect(page);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Synced");
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Sync unlocked offline");
+  await page.locator("#settings").click();
+  await expect(page.locator("#server-url")).toHaveValue(
+    "http://127.0.0.1:8091",
+  );
+  await expect(page.locator("#passphrase")).toHaveValue("");
+  await page.locator("#lock").click();
+  await expect(page.locator("#status")).toContainText("Sync locked");
+
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Sync locked");
+  await page.clock.install();
+  await page.clock.runFor(65000);
+  await expect(page.locator("#status")).toContainText("Sync locked");
+  await connect(page);
+  await expect(page.locator("#status")).toContainText("Synced");
+});
+
+test("two visible devices sync automatically after the receiver becomes idle", async ({
+  browser,
+}) => {
+  const ca = await browser.newContext(),
+    cb = await browser.newContext();
+  try {
+    const a = await ca.newPage(),
+      b = await cb.newPage();
+    for (const page of [a, b]) {
+      await page.clock.install();
+      await page.goto("/");
+      await expect(page.locator("#status")).toContainText("Not configured");
+    }
+    await a.locator("#search").fill("Automatic sync note");
+    await a.locator("#create").click();
+    await connect(a);
+    await connect(b);
+    await b.locator(".note").filter({ hasText: "Automatic sync note" }).click();
+    await b.clock.runFor(125000);
+    await a
+      .locator("#editor")
+      .fill("Automatic sync note\nChanged without manual sync");
+    await a.clock.runFor(16000);
+    await expect(a.locator("#save-status")).toHaveAttribute(
+      "data-state",
+      "ready",
+    );
+    await b.clock.runFor(65000);
+    await expect(b.locator("#editor")).toHaveValue(
+      "Automatic sync note\nChanged without manual sync",
+    );
+  } finally {
+    await ca.close();
+    await cb.close();
+  }
+});
+
 test("two independent devices merge offline edits and recover both versions", async ({
   browser,
 }) => {
@@ -88,7 +156,7 @@ test("two independent devices merge offline edits and recover both versions", as
   await expect(b.locator("#error")).toBeHidden();
   await b.locator("#lock").click();
   await expect(b.locator("#status")).toContainText(
-    "Reloading clears the encryption key",
+    "Successful unlock saves the passphrase",
   );
   await expect(b.locator("#status")).toHaveAttribute("data-state", "busy");
   await b

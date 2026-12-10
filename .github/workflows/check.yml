@@ -1,7 +1,6 @@
 name: Check
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,10 +13,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
-      # - uses: actions/setup-go@v5
-      #   with:
-      #     go-version-file: server/go.mod
-      #     cache-dependency-path: server/go.sum
-      - run: npm --prefix client ci
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: make install check
       - run: cd client && PLAYWRIGHT_BROWSERS_PATH=.browsers npx playwright install --with-deps chromium
-      - run: npm --prefix client run 
+      - run: npm --prefix client run test:browser

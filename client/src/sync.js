@@ -10,6 +10,8 @@ export class Sync {
     this.delay = 15000;
     this.nextAttempt = 0;
     this.retryPending = false;
+    this.idleDelay = 15000;
+    this.nextRemote = 0;
   }
 
   async request(path, method = "GET", body) {
@@ -93,8 +95,11 @@ export class Sync {
     this.token = connection.token;
   }
 
-  lock() {
+  async lock() {
+    while (this.busy) await new Promise((resolve) => setTimeout(resolve, 50));
+
     this.key = null;
+    await this.db("setting", { key: "passphrase", value: null });
     this.status("Sync locked · local notes available");
   }
 
@@ -111,7 +116,13 @@ export class Sync {
 
     try {
       await this.db("finalize");
-      if (!remote && !this.retryPending && !(await this.db("outbox")).length)
+      let changed = (await this.db("outbox")).length > 0;
+      if (
+        !remote &&
+        !this.retryPending &&
+        !changed &&
+        Date.now() < this.nextRemote
+      )
         return;
 
       this.status("Syncing…");
@@ -131,6 +142,8 @@ export class Sync {
           BigInt(page.cursor) < BigInt(cursor)
         )
           throw Error("Invalid sync page.");
+
+        if (page.entries.length) changed = true;
 
         const entries = [];
         for (const envelope of page.entries) {
@@ -159,6 +172,8 @@ export class Sync {
       const time = new Date().toISOString();
       await this.db("setting", { key: "lastSync", value: time });
       this.delay = 15000;
+      this.idleDelay = changed ? 15000 : Math.min(this.idleDelay * 2, 60000);
+      this.nextRemote = Date.now() + this.idleDelay;
       this.nextAttempt = Date.now() + this.delay;
       this.retryPending = false;
       this.status(`Synced ${new Date(time).toLocaleTimeString()}`);

@@ -21,7 +21,7 @@ import { makeDeletion } from "../src/deletion.js";
 import { readEnvelope } from "../src/sync-routing.js";
 import { Sync } from "../src/sync.js";
 
-test("sync skips idle requests and throttles automatic failures with capped backoff", async () => {
+test("sync polls remote changes with bounded idle delay and capped failure backoff", async () => {
   let requests = 0,
     pending = false,
     unavailable = false;
@@ -45,14 +45,26 @@ test("sync skips idle requests and throttles automatic failures with capped back
   };
   const receive = async () =>
     assert.fail("Empty sync must not refresh the editor");
-  for (let i = 0; i < 5; i++)
-    await sync.run(receive, receive, { remote: false });
-  assert.equal(requests, 0);
-  pending = true;
   await sync.run(receive, receive, { remote: false });
   assert.equal(requests, 2);
-  await sync.run(receive, receive);
+  assert.equal(sync.idleDelay, 30000);
+  sync.nextAttempt = 0;
+  await sync.run(receive, receive, { remote: false });
   assert.equal(requests, 2);
+  for (let i = 0; i < 3; i++) {
+    sync.nextAttempt = 0;
+    sync.nextRemote = 0;
+    await sync.run(receive, receive, { remote: false });
+    assert.equal(sync.idleDelay, 60000);
+  }
+  const idleRequests = requests;
+  sync.nextAttempt = 0;
+  pending = true;
+  await sync.run(receive, receive, { remote: false });
+  assert.equal(requests, idleRequests + 2);
+  assert.equal(sync.idleDelay, 15000);
+  await sync.run(receive, receive);
+  assert.equal(requests, idleRequests + 2);
   unavailable = true;
   for (const delay of [30000, 60000, 120000, 240000, 300000, 300000]) {
     sync.nextAttempt = 0;

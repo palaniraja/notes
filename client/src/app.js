@@ -508,6 +508,18 @@ async function start() {
       const connection = await db("setting", { key: "connection" });
       status(connection ? "Sync locked" : "Not configured");
 
+      const passphrase = await db("setting", { key: "passphrase" });
+      if (connection && passphrase) {
+        try {
+          await sync.offlineUnlock(passphrase);
+          if (!navigator.onLine) status("Sync ready offline");
+          await runSync();
+        } catch (failure) {
+          status(`Sync stopped: ${failure.message}`);
+          error(failure);
+        }
+      }
+
       if ("serviceWorker" in navigator) {
         registered = await navigator.serviceWorker.register("./sw.js", {
           type: "module",

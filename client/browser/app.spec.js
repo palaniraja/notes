@@ -1,6 +1,36 @@
 import { test, expect } from "@playwright/test";
 import { createArchive } from "../src/archive.js";
 
+test("new notes start on line three and previews omit separator whitespace", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#status")).toContainText("Not configured");
+  const search = page.locator("#search"),
+    editor = page.locator("#editor");
+
+  for (const title of ["", "Button title", "Enter title"]) {
+    await search.fill(title);
+    if (title === "Enter title") await search.press("Enter");
+    else await page.locator("#create").click();
+
+    const text = `${title}\n\n`;
+    await expect(editor).toHaveValue(text);
+    await expect(editor).toBeFocused();
+    expect(
+      await editor.evaluate((input) => [
+        input.selectionStart,
+        input.selectionEnd,
+      ]),
+    ).toEqual([text.length, text.length]);
+  }
+
+  await editor.pressSequentially("Preview body");
+  const preview = page.locator('.note[aria-current="true"] small');
+  await expect(preview).toHaveText("Preview body");
+  expect(await preview.textContent()).toBe("Preview body");
+});
+
 test("pin toggle, Pins filter and keyboard shortcut help", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#status")).toContainText("Not configured");
@@ -30,10 +60,11 @@ test("pin toggle, Pins filter and keyboard shortcut help", async ({ page }) => {
   await expect(page.locator(".note")).toHaveCount(0);
   await editor.press("Meta+Shift+p");
   await expect(pins).toHaveText("Pins (1)");
-  await expect(editor).toHaveValue("Pinned note");
+  await expect(editor).toHaveValue("Pinned note\n\n");
   await expect(editor).toBeFocused();
   await page.locator("#trash-note").click();
   await expect(pins).toHaveText("Pins (0)");
+  await page.locator("#settings").click();
   await page.locator("#toggle-trash").click();
   await expect(pins).toHaveAttribute("aria-pressed", "false");
   await page.locator(".note").click();
@@ -189,7 +220,7 @@ test("SQLite survives reload, search works, second tab is excluded, app opens of
   );
 });
 
-test("trash link shows counts and muted notes can be restored", async ({
+test("Settings Trash shows deleted notes and All notes returns to active notes", async ({
   page,
 }) => {
   await page.goto("/");
@@ -203,15 +234,17 @@ test("trash link shows counts and muted notes can be restored", async ({
   await expect(trash).toHaveText("Trash (1)");
   await expect(page.locator("#count")).toHaveText("1 total");
   await expect(page.locator(".note")).toHaveCount(0);
+  await page.locator("#settings").click();
   await trash.click();
+  await expect(page.locator("#settings-dialog")).toBeHidden();
   await expect(trash).toHaveAttribute("aria-pressed", "true");
   const note = page.locator(".note.trashed");
   await expect(note).toHaveCount(1);
   await expect(note.locator("strong")).toHaveCSS("font-style", "italic");
-  await expect(trash).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await trash.click();
+  await page.locator("#all-notes").click();
   await page.locator("#search").fill("OTE BO");
   await expect(note).toHaveCount(1);
+  await page.locator("#settings").click();
   await trash.click();
   await expect(note).toHaveCount(1);
   await page.locator("#search").fill("");
@@ -219,7 +252,7 @@ test("trash link shows counts and muted notes can be restored", async ({
   await page.locator("#trash-note").click();
   await expect(trash).toHaveText("Trash (0)");
   await expect(page.locator(".note")).toHaveCount(0);
-  await trash.click();
+  await page.locator("#all-notes").click();
   await expect(page.locator(".note")).toHaveCount(1);
   await expect(page.locator(".note")).not.toHaveClass(/trashed/);
   await expect(page.locator("#count")).toHaveText("1 total");
@@ -293,7 +326,7 @@ test("desktop Zen toggle hides the list and preserves the editor", async ({
   await expect(zen).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#sidebar")).toBeHidden();
   await expect(page.locator("#resize-sidebar")).toBeHidden();
-  await expect(page.locator("#editor")).toHaveValue("Zen note");
+  await expect(page.locator("#editor")).toHaveValue("Zen note\n\n");
   await expect(zen).toHaveCSS("opacity", "0.5");
   expect(await page.locator("header").boundingBox()).toEqual(headerBefore);
   const zenAfter = await zen.boundingBox();
@@ -333,11 +366,11 @@ test("desktop Zen toggle hides the list and preserves the editor", async ({
   await expect(zen).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#sidebar")).toBeHidden();
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveValue("Zen note");
+  await expect(editor).toHaveValue("Zen note\n\n");
   await editor.press("Meta+Shift+Enter");
   await expect(zen).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("#sidebar")).toBeVisible();
-  await expect(editor).toHaveValue("Zen note");
+  await expect(editor).toHaveValue("Zen note\n\n");
 
   await editor.dispatchEvent("keydown", {
     key: "Enter",
@@ -363,7 +396,7 @@ test("keyboard shortcuts move between search, results and editor", async ({
   for (const title of ["Keyboard one", "Keyboard two"]) {
     await search.fill(title);
     await page.locator("#create").click();
-    await expect(editor).toHaveValue(title);
+    await expect(editor).toHaveValue(`${title}\n\n`);
   }
   await page.locator("#zen").click();
   await editor.press("Control+k");
@@ -381,7 +414,7 @@ test("keyboard shortcuts move between search, results and editor", async ({
   const title = await notes.nth(0).locator("strong").textContent();
   await notes.nth(0).press("Enter");
   await expect(editor).toBeFocused();
-  await expect(editor).toHaveValue(title);
+  await expect(editor).toHaveValue(`${title}\n\n`);
   await editor.press("Escape");
   await expect(search).toBeFocused();
   expect(

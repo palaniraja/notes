@@ -63,5 +63,5 @@ test("typing saves once after idle without changing status text", async ({
   await page.locator("#create").click();
   await expect.poll(() => page.evaluate(() => window.saveWrites)).toBe(3);
   await page.locator(".note").filter({ hasText: "Typing a note more" }).click();
-  await expect(editor).toHaveValue("Typing a note more");
+  await expect(editor).toHaveValue("\n\nTyping a note more");
 });

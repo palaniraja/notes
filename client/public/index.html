@@ -41,7 +41,7 @@
         </div>
         <div class="list-tools">
           <div class="list-filters">
-            <button id="toggle-trash" aria-pressed="false">Trash (0)</button>
+            <button id="all-notes" hidden>All notes</button>
             <button id="toggle-pins" aria-pressed="false">Pins (0)</button>
           </div>
           <span id="count"></span>
@@ -104,10 +104,17 @@
     </main>
     <dialog id="settings-dialog">
       <form method="dialog">
-        <div class="settings-top"><button>Close</button></div>
-        <h2>Settings</h2>
+        <div class="dialog-heading">
+          <h2>Settings</h2>
+          <button>Close</button>
+        </div>
         <p id="build-version" aria-label="Build version">__BUILD_VERSION__</p>
-        <button id="show-shortcuts" type="button">Keyboard shortcuts</button>
+        <div class="actions">
+          <button id="show-shortcuts" type="button">Keyboard shortcuts</button>
+          <button id="toggle-trash" type="button" aria-pressed="false">
+            Trash (0)
+          </button>
+        </div>
         <h3>Sync</h3>
         <p>
           Notes and search data are stored unencrypted on this device. Sync is
@@ -167,7 +174,10 @@
       </form>
     </dialog>
     <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <div class="dialog-heading">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <form method="dialog"><button>Close</button></form>
+      </div>
       <table>
         <thead>
           <tr>
@@ -234,17 +244,18 @@
         App navigation and pin shortcuts do not run during text composition or
         inside dialogs.
       </p>
-      <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="history-dialog">
-      <h2>Merge history</h2>
+      <div class="dialog-heading">
+        <h2>Merge history</h2>
+        <form method="dialog"><button>Close</button></form>
+      </div>
       <p>
         Only versions around concurrent merges are kept. Restore creates a new
         edit; concurrent edits can merge into it. Recover creates an independent
         note.
       </p>
       <div id="versions"></div>
-      <form method="dialog"><button>Close</button></form>
     </dialog>
   </body>
 </html>

@@ -193,7 +193,7 @@ async function select(id, { reveal = true } = {}) {
     button.setAttribute("aria-current", String(button.dataset.id === id));
 }
 
-async function create(text = $("search").value) {
+async function create(text = `${$("search").value}\n\n`) {
   await flushSaves();
 
   const next = openDoc();

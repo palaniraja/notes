@@ -56,7 +56,7 @@ export function installNoteList({
         title.title = note.title;
 
         const preview = document.createElement("small");
-        preview.textContent = note.preview.replace(/\n/g, " ");
+        preview.textContent = note.preview.replace(/\n/g, " ").trim();
         preview.title = note.preview;
 
         const time = document.createElement("time");
@@ -90,14 +90,20 @@ export function installNoteList({
     trashView = false;
     pinsView = false;
     $("toggle-trash").setAttribute("aria-pressed", "false");
+    $("all-notes").hidden = true;
     $("toggle-pins").setAttribute("aria-pressed", "false");
   }
 
   $("create").onclick = () => exclusive(() => create());
 
   $("toggle-trash").onclick = () => {
-    trashView = !trashView;
+    trashView = true;
     pinsView = false;
+    $("search").value = "";
+    $("all-notes").hidden = false;
+    $("settings-dialog").close();
+    document.body.classList.remove("editing", "zen");
+    $("zen").setAttribute("aria-pressed", "false");
     $("toggle-pins").setAttribute("aria-pressed", "false");
     $("toggle-trash").setAttribute("aria-pressed", String(trashView));
     refresh().catch(error);
@@ -106,8 +112,14 @@ export function installNoteList({
   $("toggle-pins").onclick = () => {
     pinsView = !pinsView;
     trashView = false;
+    $("all-notes").hidden = true;
     $("toggle-trash").setAttribute("aria-pressed", "false");
     $("toggle-pins").setAttribute("aria-pressed", String(pinsView));
+    refresh().catch(error);
+  };
+
+  $("all-notes").onclick = () => {
+    reset();
     refresh().catch(error);
   };
 

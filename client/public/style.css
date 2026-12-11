@@ -167,7 +167,7 @@ body.resizing {
   display: flex;
   gap: 0.75rem;
 }
-#toggle-trash,
+#all-notes,
 #toggle-pins {
   border: 0;
   border-radius: 0;
@@ -328,12 +328,18 @@ dialog input {
   padding: 0.5rem;
   margin-top: 0.3rem;
 }
-.settings-top {
+.dialog-heading {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
 }
-#settings-dialog h2 {
-  margin-bottom: 0.25rem;
+.dialog-heading h2 {
+  margin: 0;
+}
+.dialog-heading button {
+  flex-shrink: 0;
 }
 #build-version {
   margin-top: 0;

@@ -111,11 +111,18 @@ test("two visible devices sync automatically after the receiver becomes idle", a
     await a
       .locator("#editor")
       .fill("Automatic sync note\nChanged without manual sync");
+    const uploaded = a.waitForResponse(
+      (response) =>
+        response.url().endsWith("/v1/records") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    );
     await a.clock.runFor(16000);
     await expect(a.locator("#save-status")).toHaveAttribute(
       "data-state",
       "ready",
     );
+    await uploaded;
     await b.clock.runFor(305000);
     await expect(b.locator("#editor")).toHaveValue(
       "Automatic sync note\nChanged without manual sync",

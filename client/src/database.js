@@ -403,6 +403,16 @@ export class Store {
           JSON.stringify(value),
         ]);
       }
+
+      const doc = openDoc(state);
+      try {
+        validateRecord({
+          ...makeRecord(id, doc, []),
+          versions: this.history(id),
+        });
+      } finally {
+        doc.destroy();
+      }
     });
   }
 

@@ -22,6 +22,34 @@ function store(sqlite = new DatabaseSync(":memory:")) {
     },
   });
 }
+test("oversized imported history rolls back without blocking the sync outbox", () => {
+  const db = store(),
+    doc = openDoc(),
+    id = uuid();
+  replaceText(doc, "Imported note");
+  const version = {
+    text: "x".repeat(2 * 1024 * 1024),
+    trash: false,
+    kind: "imported",
+    time: new Date().toISOString(),
+    sources: [],
+  };
+
+  assert.throws(
+    () =>
+      db.importNote({
+        id,
+        state: snapshot(doc),
+        versions: Array(7).fill(version),
+      }),
+    /Sync record exceeds 12 MB/,
+  );
+  assert.equal(db.get(id), null);
+  assert.deepEqual(db.history(id), []);
+  assert.deepEqual(db.finalize(), []);
+  doc.destroy();
+});
+
 test("durable pending state, duplicate delivery and cursor rollback", () => {
   const a = store(),
     b = store(),

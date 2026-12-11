@@ -117,11 +117,9 @@
         </div>
         <h3>Sync</h3>
         <p>
-          Notes and search data are stored unencrypted on this device. Sync is
-          end-to-end encrypted. Unlocking saves your passphrase unencrypted on
-          this device so sync resumes after reload. Lock sync removes the saved
-          passphrase and active key, not local notes. Keep your passphrase safe:
-          there is no reset.
+          Sync is end-to-end encrypted. Local notes, search data, and saved
+          credentials are unencrypted. Unlocking saves your passphrase until
+          Lock sync; locking keeps local notes. No passphrase reset.
         </p>
         <section class="sync-status" aria-label="Sync status">
           <strong>Sync status</strong>
@@ -155,13 +153,10 @@
         <button id="persist" type="button">Request persistent storage</button>
         <hr />
         <h3>Archives</h3>
-        <p>Last backup: <time id="last-backup">Never</time> (this device).</p>
-        <p>Records an archive download or share, not a verified file save.</p>
-        <p>
-          Exports contain plaintext, including trash and retained merge
-          versions. An offline export cannot include changes this device has not
-          received.
+        <p title="Download or share recorded; file save not verified.">
+          Last export: <time id="last-backup">Never</time>
         </p>
+        <p>Plaintext ZIP of local notes, trash, and merge history only.</p>
         <button id="export" type="button">Export archival ZIP</button
         ><label
           >Import ZIP or text files<input
@@ -178,6 +173,10 @@
         <h2 id="shortcuts-title">Keyboard shortcuts</h2>
         <form method="dialog"><button>Close</button></form>
       </div>
+      <p>
+        Navigation and pin shortcuts are inactive during composition or in
+        dialogs.
+      </p>
       <table>
         <thead>
           <tr>
@@ -240,10 +239,6 @@
           </tr>
         </tbody>
       </table>
-      <p>
-        App navigation and pin shortcuts do not run during text composition or
-        inside dialogs.
-      </p>
     </dialog>
     <dialog id="history-dialog">
       <div class="dialog-heading">

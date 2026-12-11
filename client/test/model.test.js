@@ -21,6 +21,95 @@ import { makeDeletion } from "../src/deletion.js";
 import { readEnvelope } from "../src/sync-routing.js";
 import { Sync } from "../src/sync.js";
 
+test("sync rejects invalid pagination before receiving records", async () => {
+  for (const page of [
+    { entries: [], cursor: 0, more: false },
+    { entries: [], cursor: "0" },
+    { entries: [], cursor: "0", more: true },
+    { entries: [{}], cursor: "0", more: false },
+  ]) {
+    const sync = new Sync(
+      async (method) => (method === "outbox" ? [] : "0"),
+      () => {},
+    );
+    sync.key = {};
+    sync.request = async (path) => (path === "routes" ? { entries: [] } : page);
+    await assert.rejects(
+      sync.run(async () => assert.fail("Invalid page must not be applied")),
+      /Invalid sync page/,
+    );
+    assert.equal(sync.busy, false);
+  }
+});
+
+test("connection and offline unlock exclude concurrent state changes", async () => {
+  let release;
+  const waiting = new Promise((resolve) => {
+    release = resolve;
+  });
+  const sync = new Sync(
+    async () => waiting,
+    () => {},
+  );
+  sync.request = async () => {
+    await waiting;
+    throw Error("Connection unavailable");
+  };
+
+  const connecting = sync.connect(
+    "https://sync.example.test",
+    "a-token-with-at-least-32-characters",
+    "a long test passphrase",
+  );
+  assert.equal(sync.busy, true);
+  await assert.rejects(sync.offlineUnlock("a long test passphrase"), /Wait/);
+  await assert.rejects(sync.connect("https://other.example.test"), /Wait/);
+  assert.equal(sync.url, "https://sync.example.test");
+  release();
+  await assert.rejects(connecting, /Connection unavailable/);
+  assert.equal(sync.busy, false);
+
+  const unlocking = sync.offlineUnlock("a long test passphrase");
+  assert.equal(sync.busy, true);
+  await assert.rejects(sync.offlineUnlock("a long test passphrase"), /Wait/);
+  await assert.rejects(unlocking, /Connect to the server once/);
+  assert.equal(sync.busy, false);
+  assert.equal(sync.key, null);
+});
+
+test("sync request errors identify the operation without exposing credentials", async (t) => {
+  const sync = new Sync(
+    async () => {},
+    () => {},
+  );
+  sync.url = "https://sync.example.test";
+  sync.token = "private-token";
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("NetworkError when attempting to fetch resource.");
+  });
+
+  await assert.rejects(sync.request("records?after=123"), (error) => {
+    assert.match(
+      error.message,
+      /GET \/v1\/records: request or response failed \(TypeError\)/,
+    );
+    assert.doesNotMatch(error.message, /private-token|after=123/);
+    return true;
+  });
+  fetch.mock.mockImplementation(async () => {
+    throw new DOMException("Timed out", "TimeoutError");
+  });
+  await assert.rejects(sync.request("routes"), /timed out after 45 seconds/);
+  fetch.mock.mockImplementation(
+    async () => new Response("proxy details", { status: 503 }),
+  );
+  await assert.rejects(sync.request("records", "POST", {}), (error) => {
+    assert.match(error.message, /POST \/v1\/records: sync server returned 503/);
+    assert.doesNotMatch(error.message, /proxy details/);
+    return true;
+  });
+});
+
 test("sync polls remote changes with bounded idle delay and capped failure backoff", async () => {
   let requests = 0,
     pending = false,
@@ -208,8 +297,14 @@ test("encryption rejects wrong passwords and authenticated-header changes", asyn
   assert.deepEqual(await decrypt(recovered, config.id, "record", envelope), {
     secret: "hello",
   });
-  await assert.rejects(unlock("a wrong test passphrase", config));
-  await assert.rejects(decrypt(key, uuid(), "record", envelope));
+  await assert.rejects(
+    unlock("a wrong test passphrase", config),
+    /Vault unlock failed.*Check the passphrase/,
+  );
+  await assert.rejects(
+    decrypt(key, uuid(), "record", envelope),
+    new RegExp(`Cannot decrypt record ${id}.*OperationError`),
+  );
 });
 
 test("encrypted deletion routing must match its authenticated marker", async () => {

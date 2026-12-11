@@ -3,6 +3,9 @@ const $ = (id) => document.getElementById(id);
 export function error(error) {
   $("error").textContent = error.message || String(error);
   $("error").hidden = false;
+  $("error").dataset.sync = String(
+    $("status").textContent.startsWith("Sync stopped"),
+  );
 
   if ($("status").dataset.state !== "error")
     indicate("status", `Error: ${error.message || String(error)}`, "error");
@@ -30,16 +33,19 @@ export function status(value) {
 
   const explanation =
     value === "Sync ready offline"
-      ? "Sync unlocked offline. Local notes remain available. Sync resumes when the connection returns."
+      ? "Sync unlocked offline. Will retry when online."
       : value.includes("locked")
-        ? "Sync locked. Enter your vault passphrase below to resume sync. Successful unlock saves the passphrase on this device until you select Lock sync. Local notes remain readable and editable."
+        ? "Sync locked. Enter your passphrase to resume."
         : value === "Not configured"
-          ? "Not configured. Enter a server URL, access token and strong vault passphrase below to set up encrypted sync. Notes work locally without sync."
+          ? "Not configured. Enter your server, token, and passphrase."
           : state === "ready"
-            ? `${value}. All changes included in the last sync were exchanged with the server. Automatic sync runs while the app is open.`
+            ? `${value}. Automatic sync enabled.`
             : state === "error"
-              ? `${value} Local notes remain available. Check your connection and server settings, then retry.`
-              : "Syncing. Exchanging encrypted note changes with the server; keep the app open until this finishes.";
+              ? `${value} Local notes remain available.`
+              : "Syncing encrypted changes…";
+
+  if (state === "ready" && $("error").dataset.sync === "true")
+    $("error").hidden = true;
 
   indicate("status", explanation, state);
   $("status").title = explanation;

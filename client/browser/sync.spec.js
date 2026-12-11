@@ -42,6 +42,7 @@ test("toolbar Sync runs directly and shows failure, recovery and offline states"
   await page.locator("#sync").click();
   await expect(page.locator("#sync")).toHaveAttribute("data-state", "error");
   await expect(page.locator("#sync")).toHaveAttribute("title", /503/);
+  await expect(page.locator("#error")).toBeVisible();
   await expect(page.locator("#settings-dialog")).toBeHidden();
   await page.unroute("**/v1/routes");
   const foregroundResponse = page.waitForResponse((response) =>
@@ -52,6 +53,16 @@ test("toolbar Sync runs directly and shows failure, recovery and offline states"
   );
   await foregroundResponse;
   await expect(page.locator("#sync")).toHaveAttribute("data-state", "ready");
+  await expect(page.locator("#error")).toBeHidden();
+  await page.route("**/v1/routes", (route) => route.abort("failed"));
+  await page.locator("#sync").click();
+  await expect(page.locator("#error")).toContainText("GET /v1/routes");
+  await expect(page.locator("#error")).toContainText(
+    "request or response failed",
+  );
+  await page.unroute("**/v1/routes");
+  await sync(page);
+  await expect(page.locator("#error")).toBeHidden();
   await context.setOffline(true);
   await page.locator("#sync").click();
   await expect(page.locator("#sync")).toHaveAttribute("data-state", "busy");
@@ -98,9 +109,16 @@ test("two visible devices sync automatically after the receiver becomes idle", a
     const a = await ca.newPage(),
       b = await cb.newPage();
     for (const page of [a, b]) {
+      await page.addInitScript(() => {
+        navigator.serviceWorker.register = async () => {
+          throw new TypeError("Service-worker registration unavailable");
+        };
+      });
       await page.clock.install();
       await page.goto("/");
-      await expect(page.locator("#status")).toContainText("Not configured");
+      await expect(page.locator("#error")).toHaveText(
+        "Offline cache unavailable. Keep this tab open.",
+      );
     }
     await a.locator("#search").fill("Automatic sync note");
     await a.locator("#create").click();
@@ -199,8 +217,8 @@ test("two independent devices merge offline edits and recover both versions", as
   await expect(b.locator("#status")).toContainText("Synced");
   await expect(b.locator("#error")).toBeHidden();
   await b.locator("#lock").click();
-  await expect(b.locator("#status")).toContainText(
-    "Successful unlock saves the passphrase",
+  await expect(b.locator("#status")).toHaveText(
+    "Sync locked. Enter your passphrase to resume.",
   );
   await expect(b.locator("#status")).toHaveAttribute("data-state", "busy");
   await b

@@ -15,23 +15,30 @@ export class Sync {
   }
 
   async request(path, method = "GET", body) {
-    const response = await fetch(`${this.url}/v1/${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      cache: "no-store",
-      signal: AbortSignal.timeout(45000),
-      credentials: "omit",
-      redirect: "error",
-    });
-    if (!response.ok)
-      throw Error(
-        `Sync server returned ${response.status}. ${await response.text()}`,
+    const operation = `${method} /v1/${path.split("?")[0]}`;
+    let response;
+    try {
+      response = await fetch(`${this.url}/v1/${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: "no-store",
+        signal: AbortSignal.timeout(45000),
+        credentials: "omit",
+        redirect: "error",
+      });
+      if (response.ok) return await response.json();
+    } catch (cause) {
+      throw new Error(
+        `${operation}: ${cause.name === "TimeoutError" ? "timed out after 45 seconds" : `request or response failed (${cause.name})`}.`,
+        { cause },
       );
-    return response.json();
+    }
+
+    throw Error(`${operation}: sync server returned ${response.status}.`);
   }
 
   async connect(url, token, passphrase) {
@@ -53,6 +60,7 @@ export class Sync {
     this.token = token;
     if (!token || token.length < 32)
       throw Error("Server token must have at least 32 characters.");
+    this.busy = true;
     let config;
     try {
       const result = await this.request("vault");
@@ -81,18 +89,30 @@ export class Sync {
     } catch (error) {
       this.key = null;
       throw error;
+    } finally {
+      this.busy = false;
     }
   }
 
   async offlineUnlock(passphrase) {
-    const config = await this.db("setting", { key: "vault" });
-    const connection = await this.db("setting", { key: "connection" });
-    if (!config || !connection)
-      throw Error("Connect to the server once before unlocking offline.");
-    this.key = await unlock(passphrase, config);
-    this.config = config;
-    this.url = connection.url;
-    this.token = connection.token;
+    if (this.busy) throw Error("Wait for the current sync before unlocking.");
+
+    this.busy = true;
+    this.key = null;
+    try {
+      const config = await this.db("setting", { key: "vault" });
+      const connection = await this.db("setting", { key: "connection" });
+      if (!config || !connection)
+        throw Error("Connect to the server once before unlocking offline.");
+
+      const key = await unlock(passphrase, config);
+      this.config = config;
+      this.url = connection.url;
+      this.token = connection.token;
+      this.key = key;
+    } finally {
+      this.busy = false;
+    }
   }
 
   async lock() {
@@ -138,8 +158,12 @@ export class Sync {
         if (
           !Array.isArray(page.entries) ||
           page.entries.length > 25 ||
+          typeof page.cursor !== "string" ||
           !/^\d+$/.test(page.cursor) ||
-          BigInt(page.cursor) < BigInt(cursor)
+          BigInt(page.cursor) < BigInt(cursor) ||
+          typeof page.more !== "boolean" ||
+          ((page.more || page.entries.length) &&
+            BigInt(page.cursor) <= BigInt(cursor))
         )
           throw Error("Invalid sync page.");
 

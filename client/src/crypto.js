@@ -36,11 +36,16 @@ const aad = (vault, id, type) =>
   encoder.encode(JSON.stringify([1, vault, id, type]));
 export async function seal(key, vault, id, type, value) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: aad(vault, id, type) },
-    key,
-    encoder.encode(JSON.stringify(value)),
-  );
+  let data;
+  try {
+    data = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: aad(vault, id, type) },
+      key,
+      encoder.encode(JSON.stringify(value)),
+    );
+  } catch (cause) {
+    throw new Error(`Cannot encrypt ${type} ${id} (${cause.name}).`, { cause });
+  }
   return { id, iv: base64(iv), data: base64(new Uint8Array(data)) };
 }
 export async function decrypt(key, vault, type, envelope) {
@@ -53,15 +58,25 @@ export async function decrypt(key, vault, type, envelope) {
     unbase64(envelope.iv).length !== 12
   )
     throw Error("Invalid encrypted envelope.");
-  const data = await crypto.subtle.decrypt(
-    {
-      name: "AES-GCM",
-      iv: unbase64(envelope.iv),
-      additionalData: aad(vault, envelope.id, type),
-    },
-    key,
-    unbase64(envelope.data),
-  );
+  let data;
+  try {
+    data = await crypto.subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv: unbase64(envelope.iv),
+        additionalData: aad(vault, envelope.id, type),
+      },
+      key,
+      unbase64(envelope.data),
+    );
+  } catch (cause) {
+    throw new Error(
+      type === "check"
+        ? `Vault unlock failed (${cause.name}). Check the passphrase.`
+        : `Cannot decrypt ${type} ${envelope.id} (${cause.name}). Sync stopped.`,
+      { cause },
+    );
+  }
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
 }
 export async function newVault(passphrase) {

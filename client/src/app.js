@@ -527,22 +527,24 @@ async function start() {
       }
 
       if ("serviceWorker" in navigator) {
-        registered = await navigator.serviceWorker.register("./sw.js", {
-          type: "module",
-        });
+        try {
+          registered = await navigator.serviceWorker.register("./sw.js");
 
-        const update = () => {
-          if (registered.waiting && navigator.serviceWorker.controller)
-            $("update").hidden = false;
-        };
+          const update = () => {
+            if (registered.waiting && navigator.serviceWorker.controller)
+              $("update").hidden = false;
+          };
 
-        update();
-        registered.addEventListener("updatefound", () =>
-          registered.installing?.addEventListener("statechange", update),
-        );
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (!$("update").hidden) location.reload();
-        });
+          update();
+          registered.addEventListener("updatefound", () =>
+            registered.installing?.addEventListener("statechange", update),
+          );
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (!$("update").hidden) location.reload();
+          });
+        } catch {
+          error(Error("Offline cache unavailable. Keep this tab open."));
+        }
       }
 
       const schedule = () =>

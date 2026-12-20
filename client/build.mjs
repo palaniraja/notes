@@ -43,11 +43,17 @@ const assets = [
   "icon.svg",
 ];
 const hash = createHash("sha256");
-for (const name of assets) hash.update(await readFile(`dist/${name}`));
+const hashes = {};
+for (const name of assets) {
+  const content = await readFile(`dist/${name}`);
+  hash.update(content);
+  hashes[name] = createHash("sha256").update(content).digest("hex");
+}
 const version = hash.digest("hex").slice(0, 16);
 const sw = (await readFile("src/sw.js", "utf8"))
   .replace("__VERSION__", version)
-  .replace("__ASSETS__", JSON.stringify(assets));
+  .replace("__ASSETS__", JSON.stringify(assets))
+  .replace("__HASHES__", JSON.stringify(hashes));
 await writeFile("dist/sw.js", sw);
 if (process.argv.includes("--serve")) {
   const ctx = await context(options);

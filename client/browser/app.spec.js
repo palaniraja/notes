@@ -220,6 +220,139 @@ test("SQLite survives reload, search works, second tab is excluded, app opens of
   );
 });
 
+test("service worker rejects captive portal responses and serves cached assets offline", async ({
+  page,
+  context,
+}) => {
+  // Load the app online first so the SW installs and caches real assets.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  // Simulate a captive portal: intercept every request and return a fake
+  // HTML page with a 200 status. The SW must not cache this.
+  const portalHTML = "<html><body>Log in to Wi-Fi</body></html>";
+  await context.route("**/*", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: portalHTML }),
+  );
+
+  // Reload. The SW fetch handler should reject the portal response (hash
+  // mismatch) and fall back to the cached version instead.
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator("#editor")).toBeEnabled();
+
+  // Now go truly offline. The cached assets should still serve.
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator("#editor")).toBeEnabled();
+});
+
+test("service worker handles DNS errors gracefully and serves cached content", async ({
+  page,
+  context,
+}) => {
+  // Load the app online first so the SW installs and caches real assets.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  // Simulate a DNS error: abort all requests as if the domain doesn't exist.
+  await context.route("**/*", (route) => route.abort("dns"));
+
+  // Reload. The SW should detect the DNS failure and serve cached content.
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator("#editor")).toBeEnabled();
+
+  // Verify that the app is still functional offline.
+  await page.locator("#search").fill("offline test");
+  await page.locator("#create").click();
+  await page
+    .locator("#editor")
+    .fill("Offline test note\nThis should work offline");
+  await expect(page.locator("#save-status")).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+});
+
+test("service worker handles dead wifi and serves cached content after reconnecting", async ({
+  page,
+  context,
+}) => {
+  // Load the app online first so the SW installs and caches real assets.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  // Create a note while online.
+  await page.locator("#search").fill("online note");
+  await page.locator("#create").click();
+  await page.locator("#editor").fill("Online note\nCreated before wifi died");
+  await expect(page.locator("#save-status")).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+
+  // Simulate dead wifi: go offline.
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator(".note").first()).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
+  // Reconnect and verify the app syncs.
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator(".note").first()).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
+
+test("service worker times out on unresponsive wifi and falls back to cache", async ({
+  page,
+  context,
+}) => {
+  // Load the app online first so the SW installs and caches real assets.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  // Simulate unresponsive wifi: delay all requests by 15 seconds (longer
+  // than the 10-second AbortSignal.timeout in sw.js). The SW should time
+  // out and serve cached content instead of hanging.
+  await context.route("**/*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 15000));
+    route.fulfill({ status: 200, body: "Delayed response" });
+  });
+
+  // Reload. The SW should time out after 10 seconds and serve cached content.
+  await page.reload();
+  await expect(page.locator("#status")).toContainText("Not configured");
+  await expect(page.locator("#editor")).toBeEnabled();
+
+  // Verify the app is functional.
+  await page.locator("#search").fill("timeout test");
+  await page.locator("#create").click();
+  await page
+    .locator("#editor")
+    .fill("Timeout test note\nShould work despite slow network");
+  await expect(page.locator("#save-status")).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+});
+
 test("Settings Trash shows deleted notes and All notes returns to active notes", async ({
   page,
 }) => {
